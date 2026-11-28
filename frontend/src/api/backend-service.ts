@@ -114,3 +114,53 @@ export async function loadDataQuality(): Promise<any> {
   if (!response.ok) throw new Error('数据质量概览读取失败')
   return await response.json()
 }
+
+// 分布复核签收 API：救护交班批量核对 → 物种登记接办放归分布证据
+export async function createReleaseSignoff(payload: {
+  签收编号: string
+  批次号: string
+  rescue_ids: number[]
+  签收人?: string
+  实际放归地点?: Record<string, string>
+}): Promise<any> {
+  const response = await request('/api/cross/signoff/release', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+  return await response.json()
+}
+
+export async function loadSignoffHandover(batchNo: string): Promise<any> {
+  const response = await request(`/api/cross/signoff/handover/${encodeURIComponent(batchNo)}`)
+  if (!response.ok) throw new Error('签收交班视图读取失败')
+  return await response.json()
+}
+
+export async function getReleaseSignoff(signoffNo: string): Promise<any> {
+  const response = await request(`/api/cross/signoff/${encodeURIComponent(signoffNo)}`)
+  if (!response.ok) throw new Error('签收记录读取失败')
+  return await response.json()
+}
+
+export async function withdrawReleaseSignoff(
+  signoffNo: string,
+  rescueId?: number,
+  reason = '',
+): Promise<any> {
+  const response = await request(`/api/cross/signoff/${encodeURIComponent(signoffNo)}/withdraw`, {
+    method: 'POST',
+    body: JSON.stringify({ rescue_id: rescueId ?? null, 原因: reason }),
+  })
+  return await response.json()
+}
+
+export async function retractDistributionBySource(
+  signoffNo: string,
+  reason = '',
+): Promise<any> {
+  const response = await request(
+    `/api/cross/species/retract-by-source/${encodeURIComponent(signoffNo)}`,
+    { method: 'POST', body: JSON.stringify({ 原因: reason }) },
+  )
+  return await response.json()
+}

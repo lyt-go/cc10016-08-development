@@ -9,6 +9,8 @@
   6. tracking_device -> location_record    : 设备信号状态影响数据质量标注
   7. genetic_sample -> research_output     : 遗传分析推动研究成果产出
   8. data_analysis + others -> annual_summary : 多源汇总为年度报告
+  9. rescue_record -> release_signoff -> species_register : 分布复核签收接办放归分布证据
+     （引擎在 app/release_signoff.py：批量核对签收、放归地点同步、按来源撤回、交班视图）
 """
 from __future__ import annotations
 

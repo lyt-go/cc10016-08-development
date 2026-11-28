@@ -13,6 +13,14 @@ from app.cross_module import (
     trigger_threat_from_patrol,
     update_species_population_from_census,
 )
+from app.release_signoff import (
+    create_release_signoff,
+    get_signoff,
+    handover_view,
+    retract_distribution_by_source,
+    withdraw_release_confirmation,
+)
+from app.schemas import ReleaseSignoffPayload, SignoffWithdrawPayload
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块数据流"])
 
@@ -57,6 +65,62 @@ def update_species_from_census(census_id: int):
 def link_species_from_rescue(rescue_id: int):
     """将救护记录关联到物种档案。"""
     result = link_rescue_to_species(rescue_id)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
+
+
+@router.post("/signoff/release")
+def create_release_signoff_entry(payload: ReleaseSignoffPayload):
+    """救护交班批量核对：登记一张分布复核签收（同号重复送达返回原依据）。"""
+    result = create_release_signoff(
+        signoff_no=payload.签收编号,
+        batch_no=payload.批次号,
+        rescue_ids=payload.rescue_ids,
+        operator=payload.签收人,
+        actual_locations=payload.实际放归地点,
+    )
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+@router.get("/signoff/handover/{batch_no}")
+def get_signoff_handover(batch_no: str):
+    """物种登记交班视图：同批签收逐笔给出继续录入/先办理撤回口径。"""
+    result = handover_view(batch_no)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
+
+
+@router.get("/signoff/{signoff_no}")
+def get_release_signoff(signoff_no: str):
+    """查看一张分布复核签收的当前状态。"""
+    signoff = get_signoff(signoff_no)
+    if signoff is None:
+        raise HTTPException(status_code=404, detail=f"签收 {signoff_no} 不存在")
+    return signoff
+
+
+@router.post("/signoff/{signoff_no}/withdraw")
+def withdraw_release_signoff(signoff_no: str, payload: SignoffWithdrawPayload | None = None):
+    """救护组撤回现场确认（整单或单笔），现行分布佐证同步移除。"""
+    payload = payload or SignoffWithdrawPayload()
+    result = withdraw_release_confirmation(
+        signoff_no, rescue_id=payload.rescue_id, reason=payload.原因)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
+
+
+@router.post("/species/retract-by-source/{signoff_no}")
+def retract_species_distribution_by_source(
+    signoff_no: str, payload: SignoffWithdrawPayload | None = None,
+):
+    """物种登记按来源撤回分布佐证，已撤回的确认不再作为现行档案依据。"""
+    payload = payload or SignoffWithdrawPayload()
+    result = retract_distribution_by_source(signoff_no, reason=payload.原因)
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     return result
